@@ -39,7 +39,7 @@ export default function FlorDimensiones({ mun, promedios, campoActivo }) {
     <svg
       viewBox="-205 -160 410 320"
       role="img"
-      aria-label={`Índice Municipal ${indice.toFixed(1)} de ${MAX}. ${petalos.map(p => `${p.label}: ${p.valor.toFixed(1)}`).join('. ')}.`}
+      aria-label={`Índice Municipal ${indice.toFixed(1)} de ${MAX}. ${petalos.map(p => `${p.label}: ${p.valor.toFixed(1)}${p.prom ? ` (promedio de la zona ${p.prom.toFixed(1)})` : ''}`).join('. ')}.`}
       style={{ display: 'block', width: '100%', height: 'auto', fontFamily: 'inherit' }}
     >
       <circle r={radio(MAX / 2)} fill="none" stroke="#E8E4DF" strokeDasharray="2 4" />

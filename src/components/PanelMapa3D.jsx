@@ -5,7 +5,7 @@
 //  No calcula puntajes: muestra las columnas ya agregadas de `municipios`.
 //  El botón "Calificar" lo pasa App en `accion` (el flujo de voto no cambia).
 // ============================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getDocumentos } from '../lib/supabase';
 import { puntajeAColor } from '../lib/escalaColor';
 import { CATEGORIAS, COLUMNA_PUNTAJE } from '../lib/puntajeV8';
@@ -66,7 +66,7 @@ function Normativa({ municipioId }) {
   return estado.docs.map(d => (
     <a key={d.id} href={urlDescarga(d.archivo_url)} target="_blank" rel="noopener noreferrer"
       style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: C.bgWarm, borderRadius: 16, marginBottom: 10, border: `1px solid ${C.border}`, textDecoration: 'none' }}>
-      <span style={{ width: 40, height: 40, borderRadius: 10, background: C.orangeSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: C.orange, flexShrink: 0 }}>{d.formato}</span>
+      <span style={{ width: 40, height: 40, borderRadius: 10, background: C.orangeSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: C.text, flexShrink: 0 }}>{d.formato}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: C.text }}>{d.nombre}</span>
         <span style={{ display: 'block', fontSize: 12, color: C.textMid }}>{[d.tipo, d.anio].filter(Boolean).join(' · ')}</span>
@@ -79,6 +79,17 @@ function Normativa({ municipioId }) {
 // `mun` y `municipios` son las filas originales (no las de la pill activa).
 export default function PanelMapa3D({ mun, municipios, categoria, accion, onClose }) {
   const [tab, setTab] = useState('datos');
+  const tituloRef = useRef(null);
+
+  // Al abrirse, el foco va al título: el lector de pantalla anuncia el municipio
+  useEffect(() => { tituloRef.current?.focus({ preventScroll: true }); }, []);
+
+  // Esc cierra el panel. La encuesta es un portal y sus teclas también llegan
+  // acá por React: se ignoran para no cerrar el panel con un voto a medio hacer.
+  function alTeclear(e) {
+    if (e.key === 'Escape' && e.currentTarget.contains(e.target)) onClose();
+  }
+
   const campo  = categoria.campo;
   const valor  = Number(mun[campo]) || 0;
   const votos  = mun.total_votos || 0;
@@ -88,12 +99,12 @@ export default function PanelMapa3D({ mun, municipios, categoria, accion, onClos
   const promedios = Object.fromEntries(CATEGORIAS.map(c => [COLUMNA_PUNTAJE[c.key], promedioZona(municipios, COLUMNA_PUNTAJE[c.key])]));
 
   return (
-    <section className="panel3d" aria-label={`Datos de ${mun.nombre}`}>
+    <section className="panel3d" onKeyDown={alTeclear} aria-label={`Datos de ${mun.nombre}`}>
       <style>{ESTILOS}</style>
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '16px 18px 10px' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: C.text, lineHeight: 1.15 }}>{mun.nombre}</h2>
+          <h2 ref={tituloRef} tabIndex={-1} style={{ outline: 'none', margin: 0, fontSize: 20, fontWeight: 800, color: C.text, lineHeight: 1.15 }}>{mun.nombre}</h2>
           <p style={{ margin: '4px 0 0', fontSize: 12, color: C.textMid }}>
             {categoria.label} · {votos} {votos === 1 ? 'evaluación' : 'evaluaciones'}
           </p>
@@ -107,7 +118,12 @@ export default function PanelMapa3D({ mun, municipios, categoria, accion, onClos
             </div>
             {diff !== null && (
               <div style={{ marginTop: 4, fontSize: 12, color: C.textMid }}>
-                {diff === 0 ? 'Igual que la zona' : `${diff > 0 ? '▲' : '▼'} ${Math.abs(diff).toFixed(1)} vs. zona`}
+                {diff === 0 ? 'Igual que la zona' : (
+                  <>
+                    <span aria-hidden="true">{diff > 0 ? '▲' : '▼'} {Math.abs(diff).toFixed(1)} vs. zona</span>
+                    <span className="solo-lector">{Math.abs(diff).toFixed(1)} puntos {diff > 0 ? 'por encima' : 'por debajo'} del promedio de la zona</span>
+                  </>
+                )}
               </div>
             )}
           </div>

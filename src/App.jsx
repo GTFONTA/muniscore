@@ -1191,7 +1191,8 @@ export default function App() {
               const principal = c.campo === "puntaje_global";
               return (
                 <Fragment key={c.campo}>
-                  <button onClick={() => setCategoriaMapa(c.campo)} style={{
+                  <button onClick={() => setCategoriaMapa(c.campo)} aria-pressed={sel} style={{
+                    minHeight: MAPA_3D ? 44 : undefined,
                     padding: "0.45rem 0.95rem", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 13,
                     display: "inline-flex", alignItems: "center", gap: 6,
                     border: `1px solid ${principal || sel ? T.orange : T.border}`,
