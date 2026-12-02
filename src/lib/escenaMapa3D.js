@@ -11,6 +11,9 @@ import { puntajeARgb } from './escalaColor';
 // ── Parámetros de la vista ───────────────────────────────────
 const ROT_INICIAL  = -0.32;   // giro (rad)
 const TILT_INICIAL = 0.95;    // inclinación (rad) ≈ 54°
+const TILT_MIN = 0.35;        // ≈ 20°
+const TILT_MAX = 1.15;        // ≈ 66°
+const UMBRAL_ARRASTRE = 6;    // px: menos que esto es un toque
 const ALTURA_BASE  = 8;       // en unidades del lienzo (ancho = 1000)
 const ALTURA_MAX   = 78;
 const ALTURA_SIN_DATOS = 3;
@@ -131,7 +134,8 @@ function acercar(actual, objetivo, vel, dt, eps) {
 }
 
 // ── Escena ───────────────────────────────────────────────────
-export function crearEscena(canvas, geojson) {
+// `alTocar(fila | null)`: se llama al tocar un municipio, o null si se toca afuera.
+export function crearEscena(canvas, geojson, alTocar) {
   const ctx = canvas.getContext('2d');
   const geo = prepararGeometria(geojson);
   const CX = geo.W / 2, CY = geo.H / 2;
@@ -328,8 +332,39 @@ export function crearEscena(canvas, geojson) {
     }
   }
 
+  // ── Arrastre (girar / inclinar) y toque ──
+  let arrastre = null;
+  function alBajar(e) {
+    if (!e.isPrimary || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, rot: v.rot, tilt: v.tilt, movido: false };
+  }
+  function alMover(e) {
+    if (!arrastre || e.pointerId !== arrastre.id) return;
+    const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
+    if (!arrastre.movido && Math.hypot(dx, dy) <= UMBRAL_ARRASTRE) return;
+    arrastre.movido = true;
+    canvas.style.cursor = 'grabbing';
+    v.rot = arrastre.rot + dx * 0.006;
+    v.tilt = Math.min(Math.max(arrastre.tilt - dy * 0.004, TILT_MIN), TILT_MAX);
+    encuadrar();
+    pedirCuadro();
+  }
+  function alSoltar(e) {
+    if (!arrastre || e.pointerId !== arrastre.id) return;
+    const fueToque = e.type === 'pointerup' && !arrastre.movido;
+    arrastre = null;
+    canvas.style.cursor = 'grab';
+    if (fueToque) alTocar?.(municipioEn(e.clientX, e.clientY));
+  }
+  canvas.style.cursor = 'grab';
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', alBajar);
+  canvas.addEventListener('pointermove', alMover);
+  canvas.addEventListener('pointerup', alSoltar);
+  canvas.addEventListener('pointercancel', alSoltar);
+
   return {
-    municipioEn,
     setDatos(municipios) {
       datos = new Map((municipios || []).map(f => [normalizar(f.nombre), f]));
       for (const m of geo.munis) m.ht = alturaDe(datos.get(m.clave)?.puntaje_global);
@@ -339,6 +374,10 @@ export function crearEscena(canvas, geojson) {
       destruida = true;
       if (raf) cancelAnimationFrame(raf);
       ro.disconnect();
+      canvas.removeEventListener('pointerdown', alBajar);
+      canvas.removeEventListener('pointermove', alMover);
+      canvas.removeEventListener('pointerup', alSoltar);
+      canvas.removeEventListener('pointercancel', alSoltar);
     },
   };
 }

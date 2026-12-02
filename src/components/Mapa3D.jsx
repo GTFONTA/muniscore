@@ -12,8 +12,12 @@ import { crearEscena } from '../lib/escenaMapa3D';
 
 export default function Mapa3D({ municipios, onSeleccionar }) {
   const canvasRef = useRef(null);
+  const alTocarRef = useRef(null);
   const [escena, setEscena] = useState(null);
   const [error, setError]   = useState(false);
+
+  // El motor siempre llama a la versión más nueva del callback
+  useEffect(() => { alTocarRef.current = fila => { if (fila) onSeleccionar?.(fila); }; });
 
   // 📥 GeoJSON → escena
   useEffect(() => {
@@ -22,7 +26,7 @@ export default function Mapa3D({ municipios, onSeleccionar }) {
       .then(res => res.json())
       .then(data => {
         if (!vivo) return;
-        nueva = crearEscena(canvasRef.current, data);
+        nueva = crearEscena(canvasRef.current, data, fila => alTocarRef.current?.(fila));
         setEscena(nueva);
       })
       .catch(err => {
@@ -35,19 +39,13 @@ export default function Mapa3D({ municipios, onSeleccionar }) {
   // Datos → alturas y colores (cambia al tocar una pill)
   useEffect(() => { escena?.setDatos(municipios); }, [escena, municipios]);
 
-  function alClick(e) {
-    const fila = escena?.municipioEn(e.clientX, e.clientY);
-    if (fila) onSeleccionar?.(fila);
-  }
-
   return (
     <div style={{ position: 'relative' }}>
       <canvas
         ref={canvasRef}
-        onClick={alClick}
         role="img"
         aria-label="Mapa en relieve de los municipios del AMBA: la altura y el color de cada municipio indican su puntaje"
-        style={{ display: 'block', width: '100%', height: 'clamp(340px, 88vw, max(500px, 65vh))', cursor: 'pointer', touchAction: 'pan-y' }}
+        style={{ display: 'block', width: '100%', height: 'clamp(340px, 88vw, max(500px, 65vh))' }}
       />
       {!escena && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B6560', fontSize: 14 }}>
