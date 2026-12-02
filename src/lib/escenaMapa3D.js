@@ -19,6 +19,10 @@ const ALTURA_MAX   = 78;
 const ALTURA_SIN_DATOS = 3;
 const VEL_ALTURA = 9;         // velocidades de las animaciones (1/s)
 const VEL_TILT   = 8;
+const VEL_LIFT   = 13;
+const LIFT_SELECCION = 14;    // elevación extra del seleccionado
+const ATENUADO = 0.5;         // cuánto color conservan los no seleccionados
+const FONDO_RGB = [247, 245, 242];
 const TOLERANCIA_SIMPLIFICACION = 0.6; // ≈ 90 m
 
 // Alturas: base + (puntaje / 5) × máx. La escala del sitio es 0–5.
@@ -123,7 +127,7 @@ function prepararGeometria(geojson) {
     let area = 0, mayor = rings[0];
     for (const r of rings) { const a = areaAnillo(r); area += a; if (a > areaAnillo(mayor)) mayor = r; }
     const [cx, cy] = centroVisual(mayor);
-    return { nombreGeo, clave: normalizar(nombreGeo), rings, area, cx, cy, h: ALTURA_SIN_DATOS, ht: ALTURA_SIN_DATOS };
+    return { nombreGeo, clave: normalizar(nombreGeo), rings, area, cx, cy, h: ALTURA_SIN_DATOS, ht: ALTURA_SIN_DATOS, lift: 0, liftT: 0 };
   });
   return { W, H, munis };
 }
@@ -144,6 +148,7 @@ export function crearEscena(canvas, geojson, alTocar) {
   const reducido = window.matchMedia('(prefers-reduced-motion: reduce)');
   let datos = new Map();   // clave normalizada → fila de `municipios`
   let tops = [];           // lo dibujado, de atrás hacia adelante (para el toque)
+  let sel = null;          // clave normalizada del municipio seleccionado
   let patron = null;
   let raf = null, ultimo = 0, destruida = false;
 
@@ -196,7 +201,8 @@ export function crearEscena(canvas, geojson, alTocar) {
     return (patron = ctx.createPattern(c, 'repeat'));
   }
 
-  const css = (rgb, k) => `rgb(${rgb.map(x => Math.round(x * k)).join(',')})`;
+  // k oscurece (paredes); a < 1 lo funde con el fondo claro (no seleccionados)
+  const css = (rgb, k, a) => `rgb(${rgb.map((x, i) => Math.round(x * k * a + FONDO_RGB[i] * (1 - a))).join(',')})`;
 
   // ── Dibujo ──
   function dibujar() {
@@ -240,43 +246,49 @@ export function crearEscena(canvas, geojson, alTocar) {
     for (const m of orden) {
       const rgb  = puntajeARgb(datos.get(m.clave)?.puntaje_global);
       const piso = pisos.get(m);
-      const dyTop = -m.h * S * sinT;
+      const dyTop = -(m.h + m.lift) * S * sinT;
+      const esSel = m.clave === sel;
+      const a = sel && !esSel ? ATENUADO : 1;
 
       // Paredes: capas apiladas, más oscuras abajo (degradado hacia la tapa)
       const pasos = Math.max(1, Math.ceil(-dyTop / 1.4));
       for (let i = 0; i < pasos; i++) {
         const t = i / pasos;
         ctx.setTransform(DPR, 0, 0, DPR, 0, dyTop * t * DPR);
-        ctx.fillStyle = css(rgb || [204, 204, 204], 0.55 + 0.3 * t);
+        ctx.fillStyle = css(rgb || [204, 204, 204], 0.55 + 0.3 * t, a);
         ctx.fill(piso);
       }
 
       // Tapa
       ctx.setTransform(DPR, 0, 0, DPR, 0, dyTop * DPR);
-      ctx.fillStyle = rgb ? css(rgb, 1) : trama();
+      ctx.fillStyle = rgb ? css(rgb, 1, a) : trama();
       ctx.fill(piso);
       if (rgb) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill(piso); }
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = esSel ? '#FFFFFF' : 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = esSel ? 2.4 : 1;
       ctx.stroke(piso);
       tops.push({ m, piso, dyTop });
     }
 
-    // Etiquetas: solo si el nombre entra holgado en la tapa proyectada
+    // Etiquetas: donde el nombre entra holgado, y siempre la del seleccionado
+    // (se dibuja última para que quede encima de las demás)
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fs = W < 600 ? 10 : 11.5;
+    const fsBase = W < 600 ? 10 : 11.5;
     const areaEscala = S * S * Math.cos(v.tilt);
-    for (const { m } of tops) {
+    const etiquetas = [...tops].sort((p, q) => (p.m.clave === sel) - (q.m.clave === sel));
+    for (const { m } of etiquetas) {
+      const esSel = m.clave === sel;
+      const fs = esSel ? 13 : fsBase;
       const nombre = datos.get(m.clave)?.nombre || (m.nombreGeo.charAt(0) + m.nombreGeo.slice(1).toLowerCase());
-      ctx.font = `600 ${fs}px Manrope, -apple-system, "Segoe UI", Roboto, sans-serif`;
-      if (m.area * areaEscala < ctx.measureText(nombre).width * fs * 5) continue;
-      const [x, y] = proyectar(m.cx, m.cy, m.h);
+      ctx.font = `${esSel ? 800 : 600} ${fs}px Manrope, -apple-system, "Segoe UI", Roboto, sans-serif`;
+      if (!esSel && m.area * areaEscala < ctx.measureText(nombre).width * fs * 5) continue;
+      const [x, y] = proyectar(m.cx, m.cy, m.h + m.lift);
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.strokeText(nombre, x, y);
-      ctx.fillStyle = '#1A1A1A';
+      ctx.fillStyle = sel && !esSel ? '#6B6560' : '#1A1A1A';
       ctx.fillText(nombre, x, y);
     }
   }
@@ -289,7 +301,8 @@ export function crearEscena(canvas, geojson, alTocar) {
     let moviendo = false;
     for (const m of geo.munis) {
       m.h = directo ? m.ht : acercar(m.h, m.ht, VEL_ALTURA, dt, 0.2);
-      if (m.h !== m.ht) moviendo = true;
+      m.lift = directo ? m.liftT : acercar(m.lift, m.liftT, VEL_LIFT, dt, 0.2);
+      if (m.h !== m.ht || m.lift !== m.liftT) moviendo = true;
     }
     if (v.tilt !== v.tiltObj) {
       v.tilt = directo ? v.tiltObj : acercar(v.tilt, v.tiltObj, VEL_TILT, dt, 0.002);
@@ -374,6 +387,12 @@ export function crearEscena(canvas, geojson, alTocar) {
     setDatos(municipios) {
       datos = new Map((municipios || []).map(f => [normalizar(f.nombre), f]));
       for (const m of geo.munis) m.ht = alturaDe(datos.get(m.clave)?.puntaje_global);
+      pedirCuadro();
+    },
+    setSeleccion(nombre) {
+      const clave = normalizar(nombre);
+      sel = geo.munis.some(m => m.clave === clave) ? clave : null;
+      for (const m of geo.munis) m.liftT = m.clave === sel ? LIFT_SELECCION : 0;
       pedirCuadro();
     },
     // Vista en planta (desde arriba) o en 3D, con transición animada

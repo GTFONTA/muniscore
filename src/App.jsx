@@ -1191,6 +1191,7 @@ export default function App() {
             {MAPA_3D ? (
               <Mapa3D
                 municipios={municipiosMapa}
+                seleccionado={activo?.nombre}
                 onSeleccionar={(mun) => setActivo(municipios.find(m => m.id === mun?.id) || mun)}
               />
             ) : (
@@ -1200,7 +1201,9 @@ export default function App() {
               />
             )}
             {activo && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 1000 }}>
+              <div style={{ position: 'absolute', inset: 0, zIndex: 1000, pointerEvents: MAPA_3D ? 'none' : undefined }}>
+                {/* En 3D la capa deja pasar los toques al mapa; el panel no */}
+                <div style={{ pointerEvents: 'auto' }}>
                 <PanelMunicipio
                   mun={activo}
                   usuario={usuario}
@@ -1214,6 +1217,7 @@ export default function App() {
                     }
                   }}
                 />
+                </div>
               </div>
             )}
           </div>

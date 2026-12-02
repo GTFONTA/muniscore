@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { crearEscena } from '../lib/escenaMapa3D';
 
-export default function Mapa3D({ municipios, onSeleccionar }) {
+export default function Mapa3D({ municipios, seleccionado, onSeleccionar }) {
   const canvasRef = useRef(null);
   const alTocarRef = useRef(null);
   const [escena, setEscena] = useState(null);
@@ -18,7 +18,10 @@ export default function Mapa3D({ municipios, onSeleccionar }) {
   const [plana, setPlana]   = useState(false);
 
   // El motor siempre llama a la versión más nueva del callback
-  useEffect(() => { alTocarRef.current = fila => { if (fila) onSeleccionar?.(fila); }; });
+  // (tocar afuera o volver a tocar el seleccionado → deselecciona)
+  useEffect(() => {
+    alTocarRef.current = fila => onSeleccionar?.(fila && fila.nombre !== seleccionado ? fila : null);
+  });
 
   // 📥 GeoJSON → escena
   useEffect(() => {
@@ -41,6 +44,9 @@ export default function Mapa3D({ municipios, onSeleccionar }) {
   useEffect(() => { escena?.setDatos(municipios); }, [escena, municipios]);
 
   useEffect(() => { escena?.setPlana(plana); }, [escena, plana]);
+
+  // La selección la manda App (cerrar el panel también baja el municipio)
+  useEffect(() => { escena?.setSeleccion(seleccionado); }, [escena, seleccionado]);
 
   return (
     <div style={{ position: 'relative' }}>
