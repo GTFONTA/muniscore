@@ -24,6 +24,11 @@ import {
   getMesesPromedio,
 } from './lib/supabase';
 import MapaPoligonos from './components/MapaPoligonos';
+import Mapa3D from './components/Mapa3D';
+
+// Mapa 3D en prueba: se activa con ?mapa=3d en la URL. Sin el parámetro,
+// el sitio sigue mostrando el mapa de siempre (MapaPoligonos).
+const MAPA_3D = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mapa') === '3d';
 import NoticiasCarrusel from './components/NoticiasCarrusel';
 import {
   TIPOS_OBRA,
@@ -1183,10 +1188,17 @@ export default function App() {
             })}
           </div>
           <div style={{ width: '100%', position: 'relative' }}>
-            <MapaPoligonos
-              municipios={municipiosMapa}
-              onSeleccionar={(mun) => setActivo(municipios.find(m => m.id === mun?.id) || mun)}
-            />
+            {MAPA_3D ? (
+              <Mapa3D
+                municipios={municipiosMapa}
+                onSeleccionar={(mun) => setActivo(municipios.find(m => m.id === mun?.id) || mun)}
+              />
+            ) : (
+              <MapaPoligonos
+                municipios={municipiosMapa}
+                onSeleccionar={(mun) => setActivo(municipios.find(m => m.id === mun?.id) || mun)}
+              />
+            )}
             {activo && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 1000 }}>
                 <PanelMunicipio
