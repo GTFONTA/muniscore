@@ -22,6 +22,9 @@ const VEL_TILT   = 8;
 const VEL_LIFT   = 13;
 const LIFT_SELECCION = 14;    // elevación extra del seleccionado
 const ATENUADO = 0.5;         // cuánto color conservan los no seleccionados
+const PASO_PARED = 1.4;       // px entre capas de las paredes
+const PASO_PARED_LIGERO = 3;  // ídem al arrastrar en un equipo lento
+const CUADRO_LENTO = 30;      // ms por cuadro a partir de los que se aligera
 const FONDO_RGB = [247, 245, 242];
 const TOLERANCIA_SIMPLIFICACION = 0.6; // ≈ 90 m
 
@@ -151,10 +154,16 @@ export function crearEscena(canvas, geojson, alTocar) {
   let sel = null;          // clave normalizada del municipio seleccionado
   let patron = null;
   let raf = null, ultimo = 0, destruida = false;
+  let pisos = null;        // Path2D por municipio; se rehace solo si cambia la vista
+  let sucio = true;        // hay algo nuevo para dibujar
+  let ligero = false;      // dibujo simplificado (arrastre en un equipo lento)
+  let msCuadro = 16;       // promedio móvil de ms por cuadro al arrastrar
+  let dibujoPrevio = 0;    // hora del cuadro anterior, si dibujó durante el arrastre
 
   // ── Proyección ──
   function encuadrar() {
     if (!v.W) return;
+    pisos = null;
     const c = Math.cos(v.rot), s = Math.sin(v.rot), ct = Math.cos(v.tilt);
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const m of geo.munis) for (const r of m.rings) for (let i = 0; i < r.length; i += 2) {
@@ -219,7 +228,7 @@ export function crearEscena(canvas, geojson, alTocar) {
     ctx.fillStyle = fondo;
     ctx.fillRect(0, 0, W, H);
 
-    const pisos = new Map(geo.munis.map(m => [m, caminoPiso(m)]));
+    pisos ||= new Map(geo.munis.map(m => [m, caminoPiso(m)]));
 
     // Sombra suave en el piso: un solo fill fuera de pantalla cuyo shadow
     // cae en su lugar (evita depender de ctx.filter).
@@ -229,7 +238,7 @@ export function crearEscena(canvas, geojson, alTocar) {
     ctx.save();
     ctx.translate(-LEJOS, 0);
     ctx.shadowColor   = 'rgba(60, 45, 30, 0.22)';
-    ctx.shadowBlur    = 14 * DPR;
+    ctx.shadowBlur    = ligero ? 0 : 14 * DPR;   // el difuminado es caro sin placa de video
     ctx.shadowOffsetX = (LEJOS + 8) * DPR;
     ctx.shadowOffsetY = 12 * DPR;
     ctx.fillStyle = '#000';
@@ -251,7 +260,7 @@ export function crearEscena(canvas, geojson, alTocar) {
       const a = sel && !esSel ? ATENUADO : 1;
 
       // Paredes: capas apiladas, más oscuras abajo (degradado hacia la tapa)
-      const pasos = Math.max(1, Math.ceil(-dyTop / 1.4));
+      const pasos = Math.max(1, Math.ceil(-dyTop / (ligero ? PASO_PARED_LIGERO : PASO_PARED)));
       for (let i = 0; i < pasos; i++) {
         const t = i / pasos;
         ctx.setTransform(DPR, 0, 0, DPR, 0, dyTop * t * DPR);
@@ -309,21 +318,35 @@ export function crearEscena(canvas, geojson, alTocar) {
       if (v.tilt !== v.tiltObj) moviendo = true;
       encuadrar();
     }
-    dibujar();
+    // Al arrastrar mide lo que tarda cada cuadro dibujado; si el equipo no
+    // llega a ~30 fps, aligera el dibujo hasta que se suelta.
+    const arrastrando = !!arrastre?.movido;
+    if (arrastrando && dibujoPrevio) msCuadro += (Math.min(t - dibujoPrevio, 100) - msCuadro) * 0.2;
+    const antes = ligero;
+    ligero = arrastrando && (ligero || msCuadro > CUADRO_LENTO);
+    if (ligero !== antes) { ajustarLienzo(); sucio = true; }
+    const dibuja = sucio;
+    sucio = moviendo;   // el cuadro que sigue también se dibuja (incluido el último)
+    if (dibuja) dibujar();
+    dibujoPrevio = arrastrando && dibuja ? t : 0;
     ultimo = moviendo ? t : 0;
-    if (moviendo) pedirCuadro();
+    if (moviendo || arrastrando) raf = requestAnimationFrame(cuadro);
   }
   function pedirCuadro() {
+    sucio = true;
     if (!raf && !destruida) raf = requestAnimationFrame(cuadro);
   }
 
   // ── Tamaño ──
+  function ajustarLienzo() {
+    v.DPR = Math.min(ligero ? 1 : 2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(v.W * v.DPR);
+    canvas.height = Math.round(v.H * v.DPR);
+  }
   function redimensionar() {
     const r = canvas.getBoundingClientRect();
-    v.DPR = Math.min(2, window.devicePixelRatio || 1);
     v.W = r.width; v.H = r.height;
-    canvas.width = Math.round(r.width * v.DPR);
-    canvas.height = Math.round(r.height * v.DPR);
+    ajustarLienzo();
     encuadrar();
     dibujar();
   }
@@ -374,6 +397,7 @@ export function crearEscena(canvas, geojson, alTocar) {
     const fueToque = e.type === 'pointerup' && !arrastre.movido;
     arrastre = null;
     canvas.style.cursor = 'grab';
+    if (ligero) pedirCuadro();   // vuelve al dibujo completo
     if (fueToque) alTocar?.(municipioEn(e.clientX, e.clientY));
   }
   canvas.style.cursor = 'grab';
