@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>MuniLupa - Maqueta mapa 3D</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --line:#22304d; --ink:#e8eefc; --mute:#8a97b4;
+    --accent:#2ec4b6;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;overflow:hidden}
+  .app{display:flex;flex-direction:column;height:100%;max-width:1100px;margin:0 auto;position:relative}
+  header{padding:14px 16px 6px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 200deg,#e8664a,#e9b949,#2ec4b6,#e8664a);
+    display:grid;place-items:center;box-shadow:0 4px 14px rgba(46,196,182,.25)}
+  .logo::after{content:"";width:12px;height:12px;border-radius:50%;border:2.5px solid #0b1220}
+  h1{font-size:17px;margin:0;letter-spacing:.2px}
+  .sub{font-size:12px;color:var(--mute);margin-top:1px}
+  .viewbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;
+    padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .pills{display:flex;gap:6px;overflow-x:auto;padding:6px 16px 8px;scrollbar-width:none}
+  .pills::-webkit-scrollbar{display:none}
+  .pill{flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--mute);
+    border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;transition:.2s}
+  .pill.on{background:var(--ink);color:#0b1220;border-color:var(--ink);font-weight:650}
+  .stage{flex:1;position:relative;min-height:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .legend{position:absolute;left:14px;top:8px;background:rgba(17,26,46,.82);backdrop-filter:blur(8px);
+    border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:11px;color:var(--mute);pointer-events:none}
+  .legend .bar{width:150px;height:8px;border-radius:4px;margin:5px 0 3px;
+    background:linear-gradient(90deg,#d9534f,#e8894a,#e9b949,#8fc77a,#2ec4b6)}
+  .legend .row{display:flex;justify-content:space-between}
+  .legend .nd{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .legend .nd i{width:12px;height:8px;border-radius:2px;background:repeating-linear-gradient(45deg,#3a4663 0 2px,#27324b 2px 4px)}
+  .hint{position:absolute;right:14px;top:10px;font-size:11px;color:var(--mute);pointer-events:none;text-align:right}
+  .sheet{background:var(--panel);border-top:1px solid var(--line);border-radius:20px 20px 0 0;
+    padding:10px 16px 16px;transition:transform .35s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+  .grab{width:38px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 8px}
+  .empty{color:var(--mute);font-size:13px;text-align:center;padding:6px 0 4px}
+  .top3{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+  .chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;color:var(--ink);background:transparent}
+  .chip b{margin-left:4px}
+  .detail{display:none;flex-direction:column;gap:6px}
+  .detail.show{display:flex}
+  .dhead{display:flex;align-items:flex-start;gap:10px}
+  .dhead .info{flex:1}
+  #scoretop{text-align:right}
+  .flowerwrap{width:min(82vw,300px);margin:0 auto}
+  .flowerwrap svg{width:100%;height:auto;display:block;overflow:visible}
+  .info{flex:1;min-width:0}
+  .mname{font-size:19px;font-weight:700;line-height:1.15}
+  .mmeta{font-size:12px;color:var(--mute);margin-top:3px}
+  .score{display:flex;align-items:baseline;gap:4px;justify-content:flex-end}
+  .score .big{font-size:32px;line-height:1;font-weight:800;letter-spacing:-1px}
+  .score .of{color:var(--mute);font-size:13px}
+  .vs{font-size:11.5px;margin-top:3px;white-space:nowrap}
+  .dims{display:none!important}
+  .dims{margin-top:10px;display:grid;gap:5px}
+  .dim{display:grid;grid-template-columns:1fr auto;font-size:11.5px;color:var(--mute);gap:6px}
+  .dim span:last-child{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+  .close{background:none;border:none;color:var(--mute);font-size:20px;cursor:pointer;line-height:1;padding:0 2px}
+  .nd-msg{font-size:13px;color:var(--mute);margin-top:10px;line-height:1.4}
+  .foot{font-size:10.5px;color:#5d6a88;text-align:center;margin-top:10px}
+  .petal{transition:d .5s}
+  @media (min-width:820px){
+    .app{flex-direction:row;flex-wrap:wrap}
+    header,.pills{width:100%}
+    .stage{height:calc(100% - 100px)}
+    .sheet{width:360px;height:calc(100% - 100px);border-radius:20px 0 0 0;border-left:1px solid var(--line);border-top:none;overflow:auto}
+    .dims{display:grid!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo"></div>
+      <div><h1>MuniLupa</h1><div class="sub">Zona Norte y Oeste · GBA</div></div>
+    </div>
+    <button class="viewbtn" id="viewbtn">Ver en planta</button>
+  </header>
+  <div class="pills" id="pills"></div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="legend">
+      <div>Puntaje (más alto = más relieve)</div>
+      <div class="bar"></div>
+      <div class="row"><span>0</span><span>5</span><span>10</span></div>
+      <div class="nd"><i></i>Sin datos suficientes (&lt; 3 empresas)</div>
+    </div>
+    <div class="hint">Arrastrá para girar<br>Tocá un municipio</div>
+  </div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <div id="empty">
+      <div class="empty">Tocá un municipio para ver sus 6 dimensiones</div>
+      <div class="top3" id="top3"></div>
+    </div>
+    <div class="detail" id="detail">
+      <div class="dhead">
+        <div class="info"><div class="mname" id="mname"></div><div class="mmeta" id="mmeta"></div></div>
+        <div id="scoretop"></div>
+        <button class="close" id="close" aria-label="Cerrar">×</button>
+      </div>
+      <div class="flowerwrap"><svg id="flower" viewBox="-175 -165 350 330"></svg></div>
+      <div id="scorebox"></div>
+    </div>
+    <div class="foot">Maqueta con datos ficticios · límites municipales reales</div>
+  </div>
+</div>
+<script>
+const GEO = {"w": 1000, "h": 876, "m": [{"n": "Exaltación de la Cruz", "d": "M69.9,2.4L67.9,13.0L219.1,40.8L216.0,59.2L231.6,78.7L246.4,73.7L269.0,95.7L264.2,104.8L293.6,132.3L291.4,135.3L315.9,161.0L316.8,168.6L353.7,205.4L358.2,202.6L396.0,258.1L399.7,253.3L424.1,286.3L420.1,287.2L422.2,291.1L418.8,291.8L421.0,299.0L418.2,301.0L420.5,303.5L419.8,312.8L422.6,314.4L419.7,318.1L423.1,323.2L422.8,330.1L417.5,333.3L355.3,243.5L340.8,253.6L351.0,268.4L342.4,274.4L343.9,276.5L339.5,279.4L341.0,282.0L301.5,306.7L305.5,312.9L292.2,321.3L294.0,324.5L286.5,329.4L288.9,333.2L284.4,336.1L285.7,338.6L253.8,358.8L252.0,356.4L249.3,358.3L251.1,361.0L247.5,363.1L249.7,366.7L244.3,370.0L249.2,377.4L242.8,382.3L244.2,384.9L225.1,396.9L189.3,338.1L186.4,341.3L115.0,274.8L119.2,270.4L49.8,206.7L52.1,204.2L29.5,182.6L25.8,186.6L0.0,168.5L0.0,132.3L1.9,126.8L0.0,126.1L0.0,0.0L56.4,0.0L69.9,2.4Z", "cx": 197.8, "cy": 199.8, "a": 84634}, {"n": "Escobar", "d": "M658.7,107.1L724.1,129.7L717.3,138.1L688.0,238.7L682.2,244.4L677.5,238.7L644.0,260.3L643.3,262.4L661.1,273.7L650.5,294.5L645.5,297.2L649.7,299.6L628.7,313.1L660.5,363.1L625.2,386.2L579.8,315.5L567.9,309.3L557.7,324.0L536.6,330.9L511.5,291.1L507.9,293.3L443.2,190.0L446.4,184.4L453.2,183.8L451.9,180.6L454.3,179.5L456.9,181.7L457.0,175.4L461.0,176.5L460.8,173.6L465.8,172.4L464.0,169.5L468.5,163.8L465.1,163.6L463.2,157.6L467.3,159.7L466.1,156.4L470.0,154.2L465.6,153.2L469.5,148.8L468.9,141.3L472.3,142.4L471.5,139.4L474.9,140.7L477.1,138.5L484.5,144.8L485.4,140.8L488.6,139.2L483.9,130.5L490.8,124.2L499.8,127.0L506.5,134.7L510.5,132.2L522.1,141.3L530.6,138.2L546.4,150.4L551.4,149.7L555.7,144.1L573.5,155.0L582.4,155.4L583.9,149.8L581.6,139.9L576.3,136.2L569.1,115.2L563.1,110.7L552.3,90.5L561.9,79.5L583.6,89.5L658.7,107.1Z", "cx": 580.4, "cy": 232.7, "a": 44266}, {"n": "San Miguel", "d": "M770.1,491.9L758.1,508.0L747.6,507.8L743.0,515.2L733.9,520.3L725.5,530.5L712.8,534.2L702.5,544.1L699.4,542.7L685.4,557.5L684.1,563.9L674.0,568.2L670.7,574.0L655.4,581.7L651.7,587.2L581.3,523.0L591.0,512.3L593.2,514.2L598.4,508.5L604.1,513.5L607.5,510.8L643.4,469.6L665.2,489.2L673.2,480.2L679.9,484.9L726.8,447.5L770.1,491.9Z", "cx": 663.4, "cy": 517.5, "a": 12181}, {"n": "Pilar", "d": "M440.7,186.9L507.9,293.3L511.5,291.1L536.6,330.9L557.7,324.0L567.9,309.3L579.8,315.5L625.2,386.2L617.2,391.0L617.5,395.8L608.8,401.4L604.2,394.2L594.7,400.7L588.7,397.5L587.6,402.2L572.5,412.7L531.3,380.1L531.6,384.5L540.3,396.8L539.0,405.8L543.2,426.0L540.4,433.1L533.8,439.9L534.1,447.7L517.2,483.0L511.3,489.4L503.7,509.4L484.8,531.5L461.0,548.7L412.8,466.8L375.7,490.3L332.5,422.7L328.4,424.0L327.3,427.6L320.7,429.1L270.5,346.5L285.7,338.6L284.4,336.1L288.9,333.2L286.5,329.4L294.0,324.5L292.2,321.3L305.5,312.9L301.5,306.7L341.0,282.0L339.5,279.4L343.9,276.5L342.4,274.4L351.0,268.4L340.8,253.6L355.3,243.5L418.3,333.3L423.6,328.4L420.1,320.0L422.6,314.8L419.8,312.8L420.5,303.5L418.2,301.0L421.0,299.0L418.8,291.8L422.2,291.1L419.9,287.8L424.1,287.4L422.3,284.1L425.0,283.9L423.1,280.9L424.2,272.8L420.7,272.2L425.0,270.1L424.9,265.5L431.4,264.1L431.5,260.2L434.0,260.7L435.8,256.0L426.7,252.4L428.3,249.4L424.5,245.6L428.2,242.2L426.4,237.0L429.4,235.8L425.7,234.3L424.7,228.9L428.5,223.8L424.3,221.8L427.2,219.2L425.6,210.0L431.2,210.9L428.1,202.9L434.1,202.5L434.9,199.8L432.5,198.3L435.6,191.9L441.8,190.6L440.7,186.9Z", "cx": 444.8, "cy": 362.0, "a": 56504}, {"n": "Luján", "d": "M115.0,274.8L186.4,341.3L189.3,338.1L225.1,396.9L244.2,384.9L242.8,382.3L249.2,377.4L244.3,370.0L249.7,366.7L247.5,363.1L251.1,361.0L249.3,358.3L252.0,356.4L253.8,358.8L271.2,347.7L320.7,429.1L327.3,427.6L328.4,424.0L332.5,422.7L384.1,503.7L347.6,525.7L350.9,532.0L341.7,537.3L348.4,549.3L305.1,570.4L303.1,565.5L297.3,569.6L293.5,562.6L254.5,585.7L270.7,602.0L233.8,626.1L232.0,623.3L205.4,639.7L207.7,643.1L182.7,659.1L188.1,668.2L186.5,669.1L231.9,740.5L198.8,788.1L187.1,797.8L171.9,826.6L149.2,855.2L48.3,694.0L64.2,684.0L20.3,613.7L40.3,605.8L0.0,540.2L0.0,428.4L91.4,373.1L67.3,332.8L67.6,328.9L83.1,317.9L86.6,313.4L84.8,311.4L97.0,304.0L100.1,296.7L103.9,297.3L115.0,274.8Z", "cx": 152.3, "cy": 564.8, "a": 111300}, {"n": "Hurlingham", "d": "M759.4,564.0L753.8,582.8L755.7,587.2L753.3,594.7L757.7,607.4L755.5,618.3L757.0,621.2L753.6,624.2L718.2,622.4L684.0,586.6L686.5,584.0L673.5,571.2L674.0,568.2L684.1,563.9L685.4,557.5L699.4,542.7L702.5,544.1L712.8,534.2L726.3,529.8L759.4,564.0Z", "cx": 717.8, "cy": 576.8, "a": 5210}, {"n": "Morón", "d": "M826.6,626.5L810.0,631.4L810.9,635.8L797.9,638.3L799.2,646.2L733.5,716.6L732.2,720.6L702.9,695.5L718.2,622.4L753.6,624.2L756.8,621.5L757.7,606.7L753.3,594.7L755.7,587.2L753.8,582.8L759.4,563.6L785.7,590.5L790.2,587.9L808.6,618.5L814.8,614.7L826.6,626.5Z", "cx": 756.2, "cy": 642.3, "a": 8150}, {"n": "Malvinas Argentinas", "d": "M660.5,363.1L690.9,410.6L726.8,447.5L679.9,484.9L673.2,480.2L665.2,489.2L644.5,470.9L634.1,455.9L599.1,438.3L587.4,429.8L572.5,412.7L587.6,402.2L588.7,397.5L594.7,400.7L604.2,394.2L608.8,401.4L617.5,395.8L617.2,391.0L660.5,363.1Z", "cx": 643.5, "cy": 424.2, "a": 9270}, {"n": "José C. Paz", "d": "M531.7,380.3L574.0,414.0L587.4,429.8L599.1,438.3L634.1,455.9L643.4,469.6L604.1,513.5L598.4,508.5L593.2,514.2L591.0,512.3L582.3,521.9L529.1,455.9L534.1,447.7L533.8,439.9L539.5,434.9L543.2,426.0L539.0,405.8L540.3,396.8L531.6,384.5L531.7,380.3Z", "cx": 577.9, "cy": 451.0, "a": 7373}, {"n": "San Martín", "d": "M877.9,538.2L863.5,576.0L819.5,568.0L757.3,508.3L770.9,491.3L776.2,473.4L774.4,461.6L779.5,443.2L777.4,431.5L846.9,504.5L855.8,495.2L861.5,512.9L877.9,538.2Z", "cx": 804.4, "cy": 503.6, "a": 8288}, {"n": "Moreno", "d": "M528.2,457.0L581.3,523.0L651.7,587.2L647.6,589.7L640.4,606.0L639.3,619.9L631.5,630.8L631.3,637.3L603.9,660.3L592.7,662.8L589.6,667.0L577.2,668.2L562.0,678.1L545.0,683.7L544.8,688.5L535.1,695.0L529.2,691.0L516.9,696.0L488.6,694.3L463.4,677.0L461.7,672.5L465.7,623.2L462.0,616.3L484.3,602.4L454.7,552.5L476.1,538.7L493.4,523.1L507.4,503.3L511.3,489.4L523.6,471.2L528.2,457.0Z", "cx": 553.8, "cy": 575.4, "a": 27396}, {"n": "Ituzaingó", "d": "M717.8,620.3L702.9,695.5L634.4,626.6L639.3,619.9L640.3,606.5L647.6,589.7L655.4,581.7L673.5,571.2L686.5,584.0L684.0,586.6L717.8,620.3Z", "cx": 678.6, "cy": 633.8, "a": 5609}, {"n": "La Matanza", "d": "M826.6,626.5L931.8,721.7L906.1,751.7L906.4,758.1L897.5,752.3L895.6,748.2L884.3,742.9L874.8,768.4L864.3,769.6L854.1,776.0L845.9,777.5L849.2,789.0L847.2,791.4L837.9,794.1L831.7,783.0L825.9,791.4L823.0,790.0L814.2,792.3L811.8,797.9L813.8,802.7L805.7,806.6L805.3,812.6L808.3,813.0L808.5,815.7L802.4,819.9L799.1,817.2L792.7,822.5L795.1,825.9L791.1,830.9L791.6,839.2L787.8,843.7L789.1,846.5L782.2,854.2L783.7,857.1L780.5,855.7L777.7,864.7L774.0,862.4L770.6,863.8L759.8,876.3L626.7,876.3L628.6,872.5L644.1,873.9L658.8,864.3L610.8,818.7L634.9,794.4L662.3,820.4L686.6,794.7L696.0,804.0L713.5,786.5L694.0,767.6L716.6,744.6L722.6,750.3L737.5,734.6L729.9,727.5L733.5,716.6L799.2,646.2L797.9,638.3L810.9,635.8L810.0,631.4L826.6,626.5Z", "cx": 795.6, "cy": 751.4, "a": 34544}, {"n": "General Rodríguez", "d": "M412.8,466.8L461.0,548.7L454.7,552.5L484.3,602.4L461.7,617.4L464.8,618.3L465.7,623.2L461.7,672.5L463.4,677.0L483.5,690.9L476.1,700.0L456.0,709.6L442.7,712.6L430.3,711.5L428.6,715.3L420.5,713.1L404.0,719.3L396.7,728.5L385.1,736.8L380.4,751.9L370.3,766.1L352.5,783.3L343.7,786.9L334.1,799.1L329.2,800.3L315.4,793.2L308.9,793.1L298.2,800.4L233.9,737.6L231.9,740.5L186.5,669.1L188.1,668.2L182.7,659.1L207.7,643.1L205.4,639.7L232.0,623.3L233.8,626.1L270.7,602.0L254.5,585.7L293.5,562.6L297.3,569.6L303.1,565.5L305.1,570.4L348.4,549.3L341.7,537.3L350.9,532.0L347.6,525.7L384.1,503.7L375.7,490.3L412.8,466.8Z", "cx": 339.7, "cy": 633.8, "a": 53741}, {"n": "Tres de Febrero", "d": "M756.8,507.9L819.5,568.0L863.5,576.0L853.9,601.3L856.4,653.6L814.8,614.7L808.6,618.5L790.2,587.9L785.7,590.5L726.3,529.8L733.9,520.3L740.9,517.3L743.5,512.0L751.2,506.7L756.8,507.9Z", "cx": 819.3, "cy": 582.0, "a": 6727}, {"n": "Merlo", "d": "M713.8,706.6L732.2,720.6L729.9,727.5L737.5,734.6L722.6,750.3L716.6,744.6L694.0,767.6L713.5,786.5L696.0,804.0L686.6,794.7L662.3,820.4L634.9,794.4L610.8,818.7L588.1,797.5L522.4,747.1L483.4,709.4L488.6,694.3L516.9,696.0L529.2,691.0L535.1,695.0L544.8,688.5L545.0,683.7L562.0,678.1L577.2,668.2L589.6,667.0L592.7,662.8L603.9,660.3L631.3,637.3L634.4,626.6L713.8,706.6Z", "cx": 614.1, "cy": 724.0, "a": 25639}, {"n": "Marcos Paz", "d": "M488.4,694.7L483.8,705.0L483.8,711.7L522.4,747.1L588.1,797.5L658.1,865.5L655.0,865.3L653.2,869.0L644.1,873.9L628.6,872.5L626.7,876.3L407.2,876.3L404.4,873.7L401.9,876.3L371.9,876.3L295.8,804.8L300.6,797.2L308.9,793.1L315.4,793.2L329.2,800.3L334.1,799.1L343.7,786.9L352.5,783.3L370.3,766.1L380.4,751.9L385.1,736.8L396.7,728.5L404.0,719.3L420.5,713.1L428.6,715.3L430.3,711.5L442.7,712.6L456.0,709.6L476.1,700.0L483.5,690.9L488.4,694.7Z", "cx": 460.8, "cy": 783.6, "a": 37215}, {"n": "Vicente López", "d": "M922.4,470.0L930.7,481.9L933.7,481.4L929.5,489.9L888.0,511.6L877.9,538.2L861.5,512.9L855.8,495.2L846.9,504.5L829.2,485.6L845.9,468.2L847.7,469.9L854.1,462.5L910.0,432.0L909.8,429.5L912.3,431.6L911.1,440.1L915.1,442.1L914.0,452.9L917.6,455.8L917.7,459.6L920.4,458.4L924.0,462.8L922.4,470.0Z", "cx": 882.1, "cy": 483.7, "a": 5064}, {"n": "San Isidro", "d": "M908.7,415.9L910.0,432.0L854.1,462.5L829.2,485.6L777.4,431.5L802.3,412.6L872.9,372.0L881.2,374.4L886.9,389.4L896.1,396.9L897.0,404.3L908.7,415.9Z", "cx": 845.6, "cy": 429.0, "a": 7690}, {"n": "Tigre", "d": "M877.4,187.1L905.6,221.9L939.4,294.6L933.1,288.2L932.4,282.1L927.7,276.2L929.1,284.6L926.8,290.7L919.0,286.1L915.7,289.1L907.9,289.3L908.0,296.7L896.9,310.4L894.4,319.4L884.3,318.8L882.9,320.7L886.1,336.8L876.1,335.3L879.1,349.3L873.8,361.7L872.9,372.0L869.6,373.7L856.7,367.1L823.5,342.4L821.7,350.1L799.5,370.9L782.9,375.3L783.6,390.8L779.0,396.1L777.6,403.8L779.3,406.7L775.1,415.9L770.5,418.5L778.8,425.8L776.8,435.1L779.5,443.2L774.4,461.6L776.2,473.4L770.9,491.3L690.9,410.6L628.7,313.1L649.7,299.6L645.5,297.2L650.5,294.5L661.1,273.7L643.3,262.4L644.0,260.3L677.5,238.7L682.2,244.4L688.0,238.7L717.3,138.1L724.1,129.7L771.3,141.0L796.0,150.9L838.5,174.8L863.6,174.0L877.7,180.3L877.4,187.1Z", "cx": 764.1, "cy": 311.6, "a": 56249}, {"n": "San Fernando", "d": "M999.1,73.4L996.0,74.4L996.6,80.9L1000.0,82.4L1000.0,88.7L994.8,93.7L995.0,100.9L992.8,103.4L995.4,103.0L995.6,108.9L981.5,127.3L964.8,128.9L959.7,125.4L958.7,130.0L952.6,130.0L942.8,129.2L941.4,125.8L937.4,136.4L922.7,140.9L902.7,130.8L900.7,133.0L897.2,129.4L884.2,128.6L872.9,136.2L884.4,149.0L885.4,155.4L888.9,159.5L883.8,166.1L878.2,168.5L877.7,180.3L863.6,174.0L838.5,174.8L796.0,150.9L771.3,141.0L724.1,129.7L654.0,105.7L656.0,79.6L654.4,66.9L666.0,57.2L672.1,43.6L672.1,23.4L676.0,3.2L652.4,0.0L1000.0,0.0L999.1,73.4ZM869.6,373.7L777.8,430.7L778.6,425.5L770.5,418.9L775.1,415.9L779.3,406.7L777.6,403.8L779.0,396.1L783.6,390.8L782.9,375.3L799.5,370.9L821.7,350.1L823.5,342.4L830.5,349.5L841.8,354.3L846.9,360.7L869.6,373.7Z", "cx": 826.4, "cy": 90.1, "a": 50288}, {"n": "Campana", "d": "M652.6,0.1L676.0,3.2L672.1,23.4L672.1,43.6L666.0,57.2L654.4,66.9L656.0,79.6L654.0,105.7L583.6,89.5L561.9,79.5L557.6,82.2L552.3,90.5L563.1,110.7L569.1,115.2L576.3,136.2L581.9,140.7L583.8,150.5L582.4,155.4L579.3,156.9L565.7,151.6L558.3,144.8L555.3,144.1L551.4,149.7L546.4,150.4L530.6,138.2L522.1,141.3L510.3,132.1L506.2,134.6L499.8,127.0L493.6,124.0L486.1,127.0L483.8,130.9L488.6,139.2L485.4,140.8L484.5,144.8L477.1,138.5L474.9,140.7L471.5,139.4L472.3,142.4L468.9,141.3L469.5,148.8L465.6,153.2L470.0,154.2L466.1,156.4L467.3,159.7L463.2,157.6L465.1,163.6L468.5,163.8L464.0,169.5L465.8,172.4L460.8,173.6L461.0,176.5L457.0,175.4L456.9,181.7L454.3,179.5L451.9,180.6L453.2,183.8L446.4,184.4L443.2,190.0L440.7,186.9L441.8,190.6L435.6,191.9L432.5,198.3L434.9,199.8L434.1,202.5L428.1,202.9L431.4,210.4L425.6,210.0L427.2,219.2L424.3,221.8L428.5,223.4L424.7,228.9L425.7,234.3L429.4,235.8L426.4,237.0L428.2,242.2L424.5,245.6L428.3,249.4L426.7,252.4L435.8,256.0L434.0,260.7L431.5,260.2L431.4,264.1L424.9,265.5L425.0,270.1L420.7,272.2L424.2,272.8L424.2,284.6L399.7,253.3L396.0,258.1L358.2,202.6L353.7,205.4L316.8,168.6L315.9,161.0L291.4,135.3L293.6,132.3L264.2,104.8L269.0,95.7L246.4,73.7L231.6,78.7L216.0,59.2L219.8,37.2L277.2,0.0L652.6,0.1Z", "cx": 383.7, "cy": 142.3, "a": 65176}]};
+
+// ---------- modelo ----------
+const DIMS = [
+  {k:'tra', n:'Transparencia e integridad', s:'Transparencia', w:25},
+  {k:'vel', n:'Velocidad de aprobación',    s:'Velocidad',     w:25},
+  {k:'pre', n:'Previsibilidad y consistencia', s:'Previsibilidad', w:15},
+  {k:'tas', n:'Razonabilidad de las tasas', s:'Tasas',         w:15},
+  {k:'cla', n:'Claridad normativa',         s:'Claridad',      w:10},
+  {k:'ate', n:'Atención al público',        s:'Atención',      w:10},
+];
+const TIPOS = [
+  {k:'idx', n:'Índice Municipal'},
+  {k:'uni', n:'Vivienda unifamiliar'},
+  {k:'mul', n:'Vivienda multifamiliar'},
+  {k:'ind', n:'Industrial / logístico'},
+  {k:'com', n:'Comercial / servicios'},
+  {k:'urb', n:'Desarrollo urbanístico'},
+];
+const SIN_DATOS = new Set(['Exaltación de la Cruz','Marcos Paz']);
+const BASE = {'San Isidro':7.9,'Vicente López':7.4,'Tigre':6.6,'Pilar':6.1,'Escobar':5.4,'San Fernando':6.9,
+  'Campana':5.8,'Luján':5.1,'General Rodríguez':4.6,'Moreno':3.6,'Merlo':3.2,'La Matanza':3.0,'Morón':6.2,
+  'Ituzaingó':5.9,'Hurlingham':5.2,'Tres de Febrero':5.6,'San Martín':4.9,'San Miguel':5.7,'José C. Paz':3.4,
+  'Malvinas Argentinas':4.2};
+function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);
+  return ()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const DATA={};
+for(const m of GEO.m){
+  if(SIN_DATOS.has(m.n)){DATA[m.n]=null;continue}
+  const r=rng(m.n), base=BASE[m.n]??5, per={}, profile=DIMS.map(()=> (r()-.5)*3.2);
+  const empresas=3+Math.floor(r()*14);
+  for(const t of TIPOS.slice(1)){
+    const rt=rng(m.n+t.k), tb=(rt()-.5)*2.2;
+    per[t.k]=DIMS.map((d,i)=>+clamp(base+profile[i]+tb+(rt()-.5)*1.6,0.8,9.8).toFixed(1));
+  }
+  per.idx=DIMS.map((d,i)=>+(TIPOS.slice(1).reduce((s,t)=>s+per[t.k][i],0)/5).toFixed(1));
+  DATA[m.n]={per,empresas};
+}
+const indice=v=>v.reduce((s,x,i)=>s+x*DIMS[i].w,0)/100;
+function scoreOf(n,t){const d=DATA[n];return d?indice(d.per[t]):null}
+
+// ---------- color ----------
+const STOPS=[[0,[217,83,79]],[3,[232,137,74]],[5,[233,185,73]],[7,[143,199,122]],[10,[46,196,182]]];
+function col(v){for(let i=1;i<STOPS.length;i++){if(v<=STOPS[i][0]){const[a,ca]=STOPS[i-1],[b,cb]=STOPS[i],t=(v-a)/(b-a);
+  return ca.map((c,j)=>Math.round(c+(cb[j]-c)*t))}}return STOPS.at(-1)[1]}
+const rgb=(c,k=1,a=1)=>`rgba(${c.map(x=>Math.round(clamp(x*k,0,255))).join(',')},${a})`;
+
+// ---------- geometría ----------
+const muni=GEO.m.map(m=>{
+  const rings=m.d.split('Z').filter(Boolean).map(s=>s.replace('M','').split('L').map(p=>p.split(',').map(Number)));
+  return {n:m.n,rings,cx:m.cx,cy:m.cy,area:m.a,h:0,ht:0,lift:0,liftT:0};
+});
+const CX=GEO.w/2, CY=GEO.h/2;
+
+// ---------- estado ----------
+let tipo='idx', sel=null, rot=-0.32, tilt=0.95, tiltT=0.95, flat=false;
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1,S=1,OX=0,OY=0;
+function setTargets(){
+  for(const m of muni){const s=scoreOf(m.n,tipo);m.ht=s==null?3:8+s/10*78}
+}
+function resize(){
+  const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);
+  W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;fit();
+}
+function fit(){
+  const c=Math.cos(rot),s=Math.sin(rot),ct=Math.cos(tilt);
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const m of muni)for(const r of m.rings)for(let i=0;i<r.length;i+=4){
+    const x=r[i][0]-CX,y=r[i][1]-CY,xr=x*c-y*s,yr=(x*s+y*c)*ct;
+    x0=Math.min(x0,xr);x1=Math.max(x1,xr);y0=Math.min(y0,yr);y1=Math.max(y1,yr);
+  }
+  const pad=W<600?6:40, topPad=Math.sin(tilt)*90;
+  S=Math.min((W-pad*2)/(x1-x0),(H-pad*2-topPad*0.6)/(y1-y0+topPad));
+  OX=W/2-(x0+x1)/2*S; OY=H/2-(y0+y1)/2*S+topPad*S*0.45;
+}
+function P(x,y,z){
+  const c=Math.cos(rot),s=Math.sin(rot);x-=CX;y-=CY;
+  const xr=x*c-y*s,yr=x*s+y*c;
+  return [OX+xr*S, OY+yr*S*Math.cos(tilt)-z*S*Math.sin(tilt)];
+}
+function depth(m){const c=Math.cos(rot),s=Math.sin(rot);return (m.cx-CX)*s+(m.cy-CY)*c}
+
+function pathAt(m,z){
+  const p=new Path2D();
+  for(const r of m.rings){r.forEach((pt,i)=>{const q=P(pt[0],pt[1],z);i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1])});p.closePath()}
+  return p;
+}
+let hatch=null;
+function getHatch(){
+  if(hatch)return hatch;const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');
+  g.fillStyle='#27324b';g.fillRect(0,0,8,8);g.strokeStyle='#3a4663';g.lineWidth=2;g.beginPath();g.moveTo(0,8);g.lineTo(8,0);g.stroke();
+  return hatch=ctx.createPattern(c,'repeat');
+}
+let tops=[];
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  // halo de fondo
+  const g=ctx.createRadialGradient(W/2,H*0.55,10,W/2,H*0.55,Math.max(W,H)*0.7);
+  g.addColorStop(0,'#14203a');g.addColorStop(1,'#0b1220');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // sombra del conjunto
+  ctx.save();ctx.filter='blur(14px)';ctx.fillStyle='rgba(0,0,0,.55)';
+  for(const m of muni){ctx.save();ctx.translate(10,16);ctx.fill(pathAt(m,0));ctx.restore()}
+  ctx.restore();
+  const order=[...muni].sort((a,b)=>depth(a)-depth(b));
+  tops=[];
+  const sinT=Math.sin(tilt);
+  for(const m of order){
+    const s=scoreOf(m.n,tipo), c=s==null?[58,70,99]:col(s);
+    const h=m.h+m.lift, dim=sel&&sel!==m.n?0.55:1;
+    const pxH=h*S*sinT, steps=Math.max(1,Math.ceil(pxH/1.4));
+    // paredes
+    for(let i=0;i<steps;i++){
+      const z=h*i/steps, t=i/steps;
+      ctx.fillStyle=rgb(c,(0.32+0.33*t)*dim);
+      ctx.fill(pathAt(m,z));
+    }
+    // tapa
+    const top=pathAt(m,h);
+    ctx.fillStyle=s==null?getHatch():rgb(c,dim);
+    ctx.globalAlpha=s==null?dim:1;ctx.fill(top);ctx.globalAlpha=1;
+    // brillo sutil en la tapa
+    if(s!=null){ctx.fillStyle=`rgba(255,255,255,${0.07*dim})`;ctx.fill(top)}
+    ctx.lineJoin='round';
+    ctx.strokeStyle=sel===m.n?'#ffffff':`rgba(11,18,32,${0.55})`;
+    ctx.lineWidth=sel===m.n?2.4:0.9;ctx.stroke(top);
+    tops.push({m,top});
+  }
+  // etiquetas
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const {m} of tops){
+    const big=m.area>20000, show=big||sel===m.n||S>0.75;
+    if(!show)continue;
+    const q=P(m.cx,m.cy,m.h+m.lift);
+    const fs=sel===m.n?13:(W<600?9.5:11);
+    ctx.font=`${sel===m.n?700:600} ${fs}px -apple-system,Segoe UI,Roboto,sans-serif`;
+    ctx.lineWidth=3;ctx.strokeStyle='rgba(11,18,32,.75)';ctx.strokeText(m.n,q[0],q[1]);
+    ctx.fillStyle=sel&&sel!==m.n?'rgba(232,238,252,.55)':'#fff';ctx.fillText(m.n,q[0],q[1]);
+  }
+}
+// ---------- animación ----------
+let raf=null;
+function tick(){
+  let moving=false;
+  for(const m of muni){
+    const dh=m.ht-m.h, dl=m.liftT-m.lift;
+    if(Math.abs(dh)>.2||Math.abs(dl)>.2){m.h+=dh*.14;m.lift+=dl*.2;moving=true}else{m.h=m.ht;m.lift=m.liftT}
+  }
+  if(Math.abs(tiltT-tilt)>.002){tilt+=(tiltT-tilt)*.12;fit();moving=true}else if(tilt!==tiltT){tilt=tiltT;fit()}
+  draw();
+  raf=moving?requestAnimationFrame(tick):null;
+}
+const kick=()=>{if(!raf)raf=requestAnimationFrame(tick)};
+
+// ---------- interacción ----------
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,r:rot,t:tiltT,moved:false}});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(Math.abs(dx)+Math.abs(dy)>6)drag.moved=true;
+  if(!drag.moved)return;
+  rot=drag.r+dx*0.006;
+  if(!flat){tiltT=tilt=clamp(drag.t-dy*0.004,0.35,1.15)}
+  fit();draw();
+});
+cv.addEventListener('pointerup',e=>{
+  if(drag&&!drag.moved){
+    const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    let hit=null;ctx.setTransform(1,0,0,1,0,0);
+    for(let i=tops.length-1;i>=0;i--){if(ctx.isPointInPath(tops[i].top,x,y)){hit=tops[i].m.n;break}}
+    select(hit&&hit!==sel?hit:null);
+  }
+  drag=null;
+});
+document.getElementById('viewbtn').onclick=e=>{
+  flat=!flat;tiltT=flat?0.0001:0.95;e.target.textContent=flat?'Ver en 3D':'Ver en planta';kick();
+};
+document.getElementById('close').onclick=()=>select(null);
+
+// pills
+const pillsEl=document.getElementById('pills');
+TIPOS.forEach(t=>{const b=document.createElement('button');b.className='pill'+(t.k===tipo?' on':'');b.textContent=t.n;
+  b.onclick=()=>{tipo=t.k;[...pillsEl.children].forEach(x=>x.classList.toggle('on',x===b));setTargets();renderSheet();renderTop3();kick()};
+  pillsEl.appendChild(b)});
+
+// ---------- flor ----------
+const R0=22, R1=128;
+function petalPath(a0,a1,r){
+  const am=(a0+a1)/2, pad=0.035, A0=a0+pad, A1=a1-pad;
+  const p=(a,rr)=>[Math.cos(a-Math.PI/2)*rr,Math.sin(a-Math.PI/2)*rr];
+  const [x0,y0]=p(A0,R0),[x1,y1]=p(A1,R0),[xa,ya]=p(A0,r),[xb,yb]=p(A1,r),[xm,ym]=p(am,r*1.08);
+  const large=(A1-A0)>Math.PI?1:0;
+  return `M${x0},${y0} L${xa},${ya} Q${xm},${ym} ${xb},${yb} L${x1},${y1} A${R0},${R0} 0 ${large} 0 ${x0},${y0}Z`;
+}
+function zoneAvg(){
+  const vals=DIMS.map(()=>[]);
+  for(const n in DATA){const d=DATA[n];if(d)d.per[tipo].forEach((v,i)=>vals[i].push(v))}
+  return vals.map(a=>a.reduce((s,x)=>s+x,0)/a.length);
+}
+function renderFlower(v){
+  const svg=document.getElementById('flower');let html='';
+  [5,10].forEach(k=>{html+=`<circle r="${R0+(R1-R0)*k/10}" fill="none" stroke="#22304d" stroke-dasharray="${k===5?'2 4':'none'}"/>`});
+  let a=0;const avg=zoneAvg();
+  DIMS.forEach((d,i)=>{
+    const span=d.w/100*Math.PI*2, r=R0+(R1-R0)*v[i]/10, ra=R0+(R1-R0)*avg[i]/10;
+    html+=`<path d="${petalPath(a,a+span,R1)}" fill="#ffffff" opacity=".035"/>`;
+    html+=`<path class="petal" d="${petalPath(a,a+span,r)}" fill="${rgb(col(v[i]))}" stroke="#0b1220" stroke-width="1.5"/>`;
+    // marca promedio zona
+    const am=a+span/2, p=(rr,aa)=>[Math.cos(aa-Math.PI/2)*rr,Math.sin(aa-Math.PI/2)*rr];
+    const [ax0,ay0]=p(ra,a+0.07),[ax1,ay1]=p(ra,a+span-0.07);
+    html+=`<path d="M${ax0},${ay0} A${ra},${ra} 0 0 1 ${ax1},${ay1}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 3" opacity=".7"/>`;
+    const [lx,ly]=p(R1+20,am);
+    const anchor=Math.abs(lx)<12?'middle':(lx>0?'start':'end');
+    html+=`<text x="${lx}" y="${ly-5}" text-anchor="${anchor}" font-size="11" fill="#8a97b4">${d.s}</text>`;
+    html+=`<text x="${lx}" y="${ly+9}" text-anchor="${anchor}" font-size="13" font-weight="700" fill="#e8eefc">${v[i].toFixed(1)}</text>`;
+    a+=span;
+  });
+  const idx=indice(v);
+  html+=`<circle r="${R0-2}" fill="#0b1220"/><text y="5" text-anchor="middle" font-size="15" font-weight="800" fill="${rgb(col(idx))}">${idx.toFixed(1)}</text>`;
+  svg.innerHTML=html;
+}
+function renderSheet(){
+  const det=document.getElementById('detail'),emp=document.getElementById('empty');
+  if(!sel){det.classList.remove('show');emp.style.display='';return}
+  emp.style.display='none';det.classList.add('show');
+  document.getElementById('mname').textContent=sel;
+  const d=DATA[sel], tn=TIPOS.find(t=>t.k===tipo).n, box=document.getElementById('scorebox');
+  if(!d){
+    document.getElementById('mmeta').textContent=tn;
+    document.getElementById('scoretop').innerHTML='';
+    document.getElementById('flower').innerHTML=`<circle r="128" fill="none" stroke="#22304d" stroke-dasharray="3 5"/><text text-anchor="middle" y="5" font-size="13" fill="#8a97b4">Sin datos</text>`;
+    box.innerHTML=`<div class="nd-msg">Todavía no hay al menos 3 empresas que hayan evaluado este municipio, así que no se publican resultados.</div>`;
+    return;
+  }
+  const v=d.per[tipo], idx=indice(v), avg=indice(zoneAvg()), diff=idx-avg;
+  document.getElementById('mmeta').textContent=`${tn} · ${d.empresas} empresas evaluaron`;
+  renderFlower(v);
+  document.getElementById('scoretop').innerHTML=`<div class="score"><span class="big" style="color:${rgb(col(idx))}">${idx.toFixed(1)}</span><span class="of">/10</span></div>
+    <div class="vs" style="color:${diff>=0?'#2ec4b6':'#e8894a'}">${diff>=0?'▲':'▼'} ${Math.abs(diff).toFixed(1)} vs. zona</div>`;
+  box.innerHTML=`<div class="dims">${DIMS.map((dd,i)=>`<div class="dim"><span>${dd.n} (${dd.w}%)</span><span>${v[i].toFixed(1)}</span></div>`).join('')}</div>
+    <div class="mmeta" style="margin-top:2px;text-align:center">Línea punteada en la flor = promedio de la zona. El ancho de cada pétalo es el peso de la dimensión.</div>`;
+}
+function renderTop3(){
+  const list=muni.map(m=>({n:m.n,s:scoreOf(m.n,tipo)})).filter(x=>x.s!=null).sort((a,b)=>b.s-a.s).slice(0,3);
+  document.getElementById('top3').innerHTML=list.map((x,i)=>`<button class="chip" data-n="${x.n}">${i+1}. ${x.n}<b style="color:${rgb(col(x.s))}">${x.s.toFixed(1)}</b></button>`).join('');
+  document.querySelectorAll('#top3 .chip').forEach(b=>b.onclick=()=>select(b.dataset.n));
+}
+function select(n){
+  sel=n;for(const m of muni)m.liftT=m.n===sel?14:0;renderSheet();kick();
+}
+
+// ---------- arranque ----------
+new ResizeObserver(()=>{resize();draw()}).observe(cv);
+resize();setTargets();for(const m of muni)m.h=0;renderTop3();kick();
+</script>
+</body>
+</html>
