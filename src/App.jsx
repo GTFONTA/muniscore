@@ -27,9 +27,9 @@ import MapaPoligonos from './components/MapaPoligonos';
 import Mapa3D from './components/Mapa3D';
 import PanelMapa3D from './components/PanelMapa3D';
 
-// Mapa 3D en prueba: se activa con ?mapa=3d en la URL. Sin el parámetro,
-// el sitio sigue mostrando el mapa de siempre (MapaPoligonos).
-const MAPA_3D = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mapa') === '3d';
+// El mapa principal es el 3D. El anterior (MapaPoligonos) se conserva y se
+// puede ver con ?mapa=viejo en la URL.
+const MAPA_3D = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mapa') !== 'viejo';
 import NoticiasCarrusel from './components/NoticiasCarrusel';
 import {
   TIPOS_OBRA,

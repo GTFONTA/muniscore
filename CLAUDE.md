@@ -125,6 +125,19 @@ Atención 10%, Tasas 15%. (Velocidad y Tasas: 60% cuantitativo + 40% cuestionari
   y el texto de Metodología ya usan los pesos v8 (25/25/10/15/10/15) tras Fase 4.
 - `src/components/ModalCalificar.jsx` — usa el gate centralizado `loginConEmail`.
 
+**Mapa 3D (mapa principal; rama `feature/mapa-3d`, sin migraciones ni librerías):**
+- `src/App.jsx` — constante `MAPA_3D`: 3D por defecto; `?mapa=viejo` muestra `MapaPoligonos`
+  con el `PanelMunicipio` anterior. NO borrar el mapa viejo sin OK del usuario.
+- `src/lib/escenaMapa3D.js` — motor Canvas 2D (JS puro): giro, inclinación, planta, selección.
+  Al arrastrar en equipos lentos aligera el dibujo y lo restaura al soltar.
+- `src/components/Mapa3D.jsx` (envoltorio + "Ver en planta"), `BuscadorMunicipios.jsx`
+  (teclado), `PanelMapa3D.jsx` (Datos/Normativa + Calificar), `FlorDimensiones.jsx` (SVG;
+  pesos y `labelCorto` salen de `puntajeV8.js`).
+- `src/lib/escalaColor.js` — copia exacta de `puntajeAColor` (también está en App.jsx y
+  MapaPoligonos.jsx; unificar solo con OK).
+- Decisiones: sin umbral de 3 empresas en el mapa (igual que el anterior); la flor se muestra
+  para todos; "vs. zona" = promedio simple de municipios con datos; el naranja no se toca.
+
 **Panel de administración de la whitelist (página aparte, `/admin.html`):**
 - `admin.html` — entrada HTML separada del sitio público (`noindex,nofollow`); monta
   `src/admin/main.jsx`. Se construye como bundle aparte (ver `vite.config.js` multi-página).

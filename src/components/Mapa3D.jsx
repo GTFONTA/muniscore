@@ -1,7 +1,7 @@
 // ============================================================
 //  Mapa3D.jsx — Mapa de municipios en relieve
 //
-//  Convive con MapaPoligonos (Leaflet). Se activa con `?mapa=3d`.
+//  Es el mapa principal. El anterior (MapaPoligonos, Leaflet) sigue en `?mapa=viejo`.
 //  Cada municipio es un prisma cuya altura sale del puntaje que llega en
 //  `municipios[].puntaje_global` (App ya reemplaza ese campo por la
 //  categoría elegida en las pills). Sin puntaje → chato con trama gris.
