@@ -10,7 +10,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { crearEscena } from '../lib/escenaMapa3D';
 
-export default function Mapa3D({ municipios, seleccionado, onSeleccionar }) {
+export default function Mapa3D({ municipios, seleccionado, onSeleccionar, children }) {
+  const cajaRef = useRef(null);
   const canvasRef = useRef(null);
   const alTocarRef = useRef(null);
   const [escena, setEscena] = useState(null);
@@ -48,8 +49,22 @@ export default function Mapa3D({ municipios, seleccionado, onSeleccionar }) {
   // La selección la manda App (cerrar el panel también baja el municipio)
   useEffect(() => { escena?.setSeleccion(seleccionado); }, [escena, seleccionado]);
 
+  // En celular el panel sube desde abajo: deja el mapa a la vista arriba
+  useEffect(() => {
+    if (seleccionado && !window.matchMedia('(min-width: 820px)').matches) {
+      const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      cajaRef.current?.scrollIntoView({ block: 'start', behavior: quieto ? 'auto' : 'smooth' });
+    }
+  }, [seleccionado]);
+
   return (
-    <div style={{ position: 'relative' }}>
+    <div ref={cajaRef} className={`mapa3d${children ? ' con-panel' : ''}`}>
+      {/* Lugar para el panel: abajo en celular, al costado desde 820 px; scroll-margin = alto del menú */}
+      <style>{`
+        .mapa3d { position: relative; scroll-margin-top: 64px; }
+        .mapa3d.con-panel { margin-bottom: 58vh; }
+        @media (min-width: 820px) { .mapa3d.con-panel { margin-bottom: 0; padding-right: 380px; } }
+      `}</style>
       <canvas
         ref={canvasRef}
         role="img"
@@ -74,6 +89,7 @@ export default function Mapa3D({ municipios, seleccionado, onSeleccionar }) {
           {error ? 'No se pudo cargar el mapa. Probá recargar la página.' : 'Cargando mapa…'}
         </div>
       )}
+      {children}
     </div>
   );
 }

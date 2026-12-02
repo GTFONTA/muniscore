@@ -25,6 +25,7 @@ import {
 } from './lib/supabase';
 import MapaPoligonos from './components/MapaPoligonos';
 import Mapa3D from './components/Mapa3D';
+import PanelMapa3D from './components/PanelMapa3D';
 
 // Mapa 3D en prueba: se activa con ?mapa=3d en la URL. Sin el parámetro,
 // el sitio sigue mostrando el mapa de siempre (MapaPoligonos).
@@ -897,6 +898,17 @@ const PanelMunicipio = ({ mun, usuario, onClose, onVotado }) => {
 // ─────────────────────────────────────────────
 //  APP PRINCIPAL
 // ─────────────────────────────────────────────
+// Botón "Calificar" del panel 3D: abre la misma encuesta que el panel de siempre
+const CalificarMapa3D = ({ mun, usuario, onVotado }) => {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <>
+      <BtnPrimary full onClick={() => setAbierta(true)} style={{ padding: "12px 20px" }}>Calificar {mun.nombre} →</BtnPrimary>
+      {abierta && <ModalEncuesta mun={mun} usuario={usuario} onClose={() => setAbierta(false)} onVotado={() => { setAbierta(false); onVotado(); }} />}
+    </>
+  );
+};
+
 const MOSTRAR_NOTICIAS = false;
 
 // Filtro del mapa por categoría de calificación. El valor por defecto es el
@@ -1028,6 +1040,16 @@ export default function App() {
   const municipiosMapa = categoriaMapa === "puntaje_global"
     ? municipios
     : municipios.map(m => ({ ...m, puntaje_global: Number(m[categoriaMapa]) || 0 }));
+
+  // Tras votar: relee los puntajes y actualiza el municipio abierto
+  const refrescarActivo = async () => {
+    const { data } = await getMunicipios();
+    if (data) {
+      setMunicipios(data);
+      const updated = data.find(m => m.id === activo.id);
+      if (updated) setActivo(updated);
+    }
+  };
 
   const regiones = ["Todos", "CABA", "GBA Norte", "GBA Oeste", "GBA Sur"];
   const filtrados = filtro === "Todos" ? municipios : municipios.filter(m => m.region === filtro);
@@ -1193,31 +1215,32 @@ export default function App() {
                 municipios={municipiosMapa}
                 seleccionado={activo?.nombre}
                 onSeleccionar={(mun) => setActivo(municipios.find(m => m.id === mun?.id) || mun)}
-              />
+              >
+                {activo && (
+                  <PanelMapa3D
+                    key={activo.id}
+                    mun={activo}
+                    municipios={municipios}
+                    categoria={CATEGORIAS_MAPA.find(c => c.campo === categoriaMapa)}
+                    onClose={() => setActivo(null)}
+                    accion={<CalificarMapa3D mun={activo} usuario={usuario} onVotado={refrescarActivo} />}
+                  />
+                )}
+              </Mapa3D>
             ) : (
               <MapaPoligonos
                 municipios={municipiosMapa}
                 onSeleccionar={(mun) => setActivo(municipios.find(m => m.id === mun?.id) || mun)}
               />
             )}
-            {activo && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 1000, pointerEvents: MAPA_3D ? 'none' : undefined }}>
-                {/* En 3D la capa deja pasar los toques al mapa; el panel no */}
-                <div style={{ pointerEvents: 'auto' }}>
+            {activo && !MAPA_3D && (
+              <div style={{ position: 'absolute', inset: 0, zIndex: 1000 }}>
                 <PanelMunicipio
                   mun={activo}
                   usuario={usuario}
                   onClose={() => setActivo(null)}
-                  onVotado={async () => {
-                    const { data } = await getMunicipios();
-                    if (data) {
-                      setMunicipios(data);
-                      const updated = data.find(m => m.id === activo.id);
-                      if (updated) setActivo(updated);
-                    }
-                  }}
+                  onVotado={refrescarActivo}
                 />
-                </div>
               </div>
             )}
           </div>
