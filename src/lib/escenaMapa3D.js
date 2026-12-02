@@ -17,7 +17,8 @@ const UMBRAL_ARRASTRE = 6;    // px: menos que esto es un toque
 const ALTURA_BASE  = 8;       // en unidades del lienzo (ancho = 1000)
 const ALTURA_MAX   = 78;
 const ALTURA_SIN_DATOS = 3;
-const VEL_ALTURA = 9;         // velocidad de la animación de alturas (1/s)
+const VEL_ALTURA = 9;         // velocidades de las animaciones (1/s)
+const VEL_TILT   = 8;
 const TOLERANCIA_SIMPLIFICACION = 0.6; // ≈ 90 m
 
 // Alturas: base + (puntaje / 5) × máx. La escala del sitio es 0–5.
@@ -139,7 +140,7 @@ export function crearEscena(canvas, geojson, alTocar) {
   const ctx = canvas.getContext('2d');
   const geo = prepararGeometria(geojson);
   const CX = geo.W / 2, CY = geo.H / 2;
-  const v = { rot: ROT_INICIAL, tilt: TILT_INICIAL, W: 0, H: 0, DPR: 1, S: 1, OX: 0, OY: 0 };
+  const v = { rot: ROT_INICIAL, tilt: TILT_INICIAL, tiltObj: TILT_INICIAL, plana: false, W: 0, H: 0, DPR: 1, S: 1, OX: 0, OY: 0 };
   const reducido = window.matchMedia('(prefers-reduced-motion: reduce)');
   let datos = new Map();   // clave normalizada → fila de `municipios`
   let tops = [];           // lo dibujado, de atrás hacia adelante (para el toque)
@@ -290,6 +291,11 @@ export function crearEscena(canvas, geojson, alTocar) {
       m.h = directo ? m.ht : acercar(m.h, m.ht, VEL_ALTURA, dt, 0.2);
       if (m.h !== m.ht) moviendo = true;
     }
+    if (v.tilt !== v.tiltObj) {
+      v.tilt = directo ? v.tiltObj : acercar(v.tilt, v.tiltObj, VEL_TILT, dt, 0.002);
+      if (v.tilt !== v.tiltObj) moviendo = true;
+      encuadrar();
+    }
     dibujar();
     ultimo = moviendo ? t : 0;
     if (moviendo) pedirCuadro();
@@ -337,7 +343,7 @@ export function crearEscena(canvas, geojson, alTocar) {
   function alBajar(e) {
     if (!e.isPrimary || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
-    arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, rot: v.rot, tilt: v.tilt, movido: false };
+    arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, rot: v.rot, tilt: v.tiltObj, movido: false };
   }
   function alMover(e) {
     if (!arrastre || e.pointerId !== arrastre.id) return;
@@ -346,7 +352,7 @@ export function crearEscena(canvas, geojson, alTocar) {
     arrastre.movido = true;
     canvas.style.cursor = 'grabbing';
     v.rot = arrastre.rot + dx * 0.006;
-    v.tilt = Math.min(Math.max(arrastre.tilt - dy * 0.004, TILT_MIN), TILT_MAX);
+    if (!v.plana) v.tilt = v.tiltObj = Math.min(Math.max(arrastre.tilt - dy * 0.004, TILT_MIN), TILT_MAX);
     encuadrar();
     pedirCuadro();
   }
@@ -368,6 +374,16 @@ export function crearEscena(canvas, geojson, alTocar) {
     setDatos(municipios) {
       datos = new Map((municipios || []).map(f => [normalizar(f.nombre), f]));
       for (const m of geo.munis) m.ht = alturaDe(datos.get(m.clave)?.puntaje_global);
+      pedirCuadro();
+    },
+    // Vista en planta (desde arriba) o en 3D, con transición animada
+    setPlana(plana) {
+      if (plana === v.plana) return;
+      v.plana = plana;
+      v.tiltObj = plana ? 0 : TILT_INICIAL;
+      arrastre = null;
+      // En planta no se inclina: el dedo en vertical puede scrollear la página
+      canvas.style.touchAction = plana ? 'pan-y' : 'none';
       pedirCuadro();
     },
     destruir() {

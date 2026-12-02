@@ -15,6 +15,7 @@ export default function Mapa3D({ municipios, onSeleccionar }) {
   const alTocarRef = useRef(null);
   const [escena, setEscena] = useState(null);
   const [error, setError]   = useState(false);
+  const [plana, setPlana]   = useState(false);
 
   // El motor siempre llama a la versión más nueva del callback
   useEffect(() => { alTocarRef.current = fila => { if (fila) onSeleccionar?.(fila); }; });
@@ -39,6 +40,8 @@ export default function Mapa3D({ municipios, onSeleccionar }) {
   // Datos → alturas y colores (cambia al tocar una pill)
   useEffect(() => { escena?.setDatos(municipios); }, [escena, municipios]);
 
+  useEffect(() => { escena?.setPlana(plana); }, [escena, plana]);
+
   return (
     <div style={{ position: 'relative' }}>
       <canvas
@@ -47,6 +50,19 @@ export default function Mapa3D({ municipios, onSeleccionar }) {
         aria-label="Mapa en relieve de los municipios del AMBA: la altura y el color de cada municipio indican su puntaje"
         style={{ display: 'block', width: '100%', height: 'clamp(340px, 88vw, max(500px, 65vh))' }}
       />
+      {escena && (
+        <button
+          type="button"
+          onClick={() => setPlana(p => !p)}
+          style={{
+            position: 'absolute', top: 12, left: 12, minHeight: 44, padding: '0 16px', borderRadius: 999,
+            border: '1px solid #E8E4DF', background: '#FFFFFF', color: '#1A1A1A',
+            fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+          }}
+        >
+          {plana ? 'Ver en 3D' : 'Ver en planta'}
+        </button>
+      )}
       {!escena && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B6560', fontSize: 14 }}>
           {error ? 'No se pudo cargar el mapa. Probá recargar la página.' : 'Cargando mapa…'}
