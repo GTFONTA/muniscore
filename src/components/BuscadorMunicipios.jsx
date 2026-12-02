@@ -71,7 +71,7 @@ export default function BuscadorMunicipios({ municipios, onElegir }) {
           fontSize: 16, fontFamily: 'inherit', boxSizing: 'border-box',
         }}
       />
-      <span role="status" className="solo-lector">
+      <span role="status" className="solo-lector" style={{ left: 0 }}>
         {abierta && texto.trim() ? (opciones.length === 1 ? '1 municipio' : `${opciones.length} municipios`) : ''}
       </span>
       <ul
