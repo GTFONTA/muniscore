@@ -9,6 +9,7 @@
 // ============================================================
 import { useEffect, useRef, useState } from 'react';
 import { crearEscena } from '../lib/escenaMapa3D';
+import BuscadorMunicipios from './BuscadorMunicipios';
 
 export default function Mapa3D({ municipios, seleccionado, onSeleccionar, children }) {
   const cajaRef = useRef(null);
@@ -57,18 +58,34 @@ export default function Mapa3D({ municipios, seleccionado, onSeleccionar, childr
     }
   }, [seleccionado]);
 
+  // Al cerrar el panel el foco queda en el mapa y no se pierde (sin abrir el
+  // teclado del celular, por eso no va al buscador)
+  const previoRef = useRef(null);
+  useEffect(() => {
+    if (previoRef.current && !seleccionado && document.activeElement === document.body) {
+      cajaRef.current?.focus({ preventScroll: true });
+    }
+    previoRef.current = seleccionado;
+  }, [seleccionado]);
+
   return (
-    <div ref={cajaRef} className={`mapa3d${children ? ' con-panel' : ''}`}>
+    <div className={`mapa3d${children ? ' con-panel' : ''}`}>
       {/* Lugar para el panel: abajo en celular, al costado desde 820 px; scroll-margin = alto del menú */}
       <style>{`
-        .mapa3d { position: relative; scroll-margin-top: 64px; }
+        .mapa3d { position: relative; }
+        .mapa3d-caja { position: relative; scroll-margin-top: 64px; outline: none; }
+        .mapa3d button:focus-visible, .mapa3d a:focus-visible, .buscador3d:focus-visible { outline: 3px solid #1A1A1A; outline-offset: 2px; }
+        .buscador3d:focus-visible { outline-offset: -3px; }
+        .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .mapa3d.con-panel { margin-bottom: 58vh; }
         @media (min-width: 820px) { .mapa3d.con-panel { margin-bottom: 0; padding-right: 380px; } }
       `}</style>
+      <BuscadorMunicipios municipios={municipios} onElegir={onSeleccionar} />
+      <div ref={cajaRef} className="mapa3d-caja" tabIndex={-1} role="group" aria-label="Mapa de municipios">
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Mapa en relieve de los municipios del AMBA: la altura y el color de cada municipio indican su puntaje"
+        aria-label="Mapa en relieve de los municipios del AMBA: la altura y el color de cada municipio indican su puntaje. Para elegir un municipio con el teclado, usá el buscador de arriba."
         style={{ display: 'block', width: '100%', height: 'clamp(340px, 88vw, max(500px, 65vh))' }}
       />
       {escena && (
@@ -89,6 +106,7 @@ export default function Mapa3D({ municipios, seleccionado, onSeleccionar, childr
           {error ? 'No se pudo cargar el mapa. Probá recargar la página.' : 'Cargando mapa…'}
         </div>
       )}
+      </div>
       {children}
     </div>
   );

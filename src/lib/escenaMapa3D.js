@@ -32,7 +32,7 @@ function alturaDe(puntaje) {
 }
 
 // Quita tildes y normaliza para comparar nombres (igual que MapaPoligonos)
-function normalizar(str) {
+export function normalizar(str) {
   return str?.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\./g, '').toLowerCase().trim() || '';
 }
 
